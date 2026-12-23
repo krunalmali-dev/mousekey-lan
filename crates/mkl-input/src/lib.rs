@@ -86,7 +86,8 @@ pub trait InputInjector: Send + Sync {
     /// Monitor rectangles in physical pixels; the primary monitor comes first.
     fn screens(&self) -> Vec<Rect>;
     fn set_cursor_pos(&self, x: i32, y: i32);
-    fn cursor_pos(&self) -> (i32, i32);
+    /// `None` when the OS won't say (Windows refuses while the lock screen or UAC is up).
+    fn cursor_pos(&self) -> Option<(i32, i32)>;
     /// Whether a key is physically held right now (used to discard stale key state).
     fn is_key_down(&self, _vk: u16) -> bool {
         true

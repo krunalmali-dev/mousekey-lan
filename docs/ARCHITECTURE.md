@@ -21,7 +21,7 @@ The UI never touches the input path. It only reads snapshots and sends commands.
 OS low-level hook (dedicated thread, own message loop)
    └─ router::handle_input            ~1-5 µs, no allocation for moves
         ├─ Local mode: pass through; detect outer-edge hit → layout.resolve → ControlEnter
-        └─ Remote mode: swallow; convert to delta from anchor; track remote cursor
+        └─ Remote mode: swallow; convert to delta from the cursor; track remote cursor
               └─ PeerConn.tx.try_send (bounded 512; never blocks the hook)
                     └─ writer task: batch up to 64 msgs → 1 Noise-encrypted write (TCP_NODELAY,
                        QoS "control" priority); mouse moves paced to ≥ 4 ms apart (newest wins)

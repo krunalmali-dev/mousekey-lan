@@ -42,7 +42,8 @@ use crate::{
     CaptureSink, Disposition, HookEvent, InputError, InputEvent, InputInjector, MouseButton, Rect, SystemEvent,
 };
 
-/// Tag placed in `dwExtraInfo` of everything we inject (helps when debugging with Spy++).
+/// Tag placed in `dwExtraInfo` of everything we inject. Keep it stable: other programs use it to
+/// tell a person working through MouseKey LAN from automated input (LordMouse pauses for it).
 const MKL_EXTRA_INFO: usize = 0x4D4B_4C4E;
 
 const LLMHF_INJECTED: u32 = 0x01;
@@ -525,12 +526,10 @@ impl InputInjector for WinInjector {
         }
     }
 
-    fn cursor_pos(&self) -> (i32, i32) {
+    fn cursor_pos(&self) -> Option<(i32, i32)> {
         let mut p = POINT { x: 0, y: 0 };
-        unsafe {
-            GetCursorPos(&mut p);
-        }
-        (p.x, p.y)
+        let ok = unsafe { GetCursorPos(&mut p) } != 0;
+        ok.then_some((p.x, p.y))
     }
 
     fn is_key_down(&self, vk: u16) -> bool {

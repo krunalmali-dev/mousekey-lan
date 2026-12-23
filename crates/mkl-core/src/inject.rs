@@ -129,8 +129,8 @@ mod tests {
             vec![Rect::new(0, 0, 100, 100)]
         }
         fn set_cursor_pos(&self, _: i32, _: i32) {}
-        fn cursor_pos(&self) -> (i32, i32) {
-            (0, 0)
+        fn cursor_pos(&self) -> Option<(i32, i32)> {
+            Some((0, 0))
         }
     }
 

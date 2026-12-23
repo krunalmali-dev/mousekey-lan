@@ -485,8 +485,9 @@ fn dispatch(shared: &Arc<Shared>, peer: &Arc<PeerConn>, msg: Message) {
                     }
                     if matches!(ev, mkl_protocol::InputEvent::MouseMove { .. }) {
                         let left = shared.inject.lock().is_down(mkl_protocol::MouseButton::Left);
-                        let (cx, cy) = shared.injector.cursor_pos();
-                        crate::router::on_injected_move(shared, &peer.id, cx, cy, left);
+                        if let Some((cx, cy)) = shared.injector.cursor_pos() {
+                            crate::router::on_injected_move(shared, &peer.id, cx, cy, left);
+                        }
                     }
                 }
                 Ok(false) => {

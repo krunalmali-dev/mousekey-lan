@@ -27,7 +27,7 @@ impl InputInjector for NullInjector {
         vec![Rect::new(0, 0, 1920, 1080)]
     }
     fn set_cursor_pos(&self, _x: i32, _y: i32) {}
-    fn cursor_pos(&self) -> (i32, i32) {
-        (0, 0)
+    fn cursor_pos(&self) -> Option<(i32, i32)> {
+        None
     }
 }

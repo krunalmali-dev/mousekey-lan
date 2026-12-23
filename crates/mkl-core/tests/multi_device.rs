@@ -33,8 +33,8 @@ impl InputInjector for MockInjector {
     fn set_cursor_pos(&self, x: i32, y: i32) {
         *self.cursor.lock() = (x, y);
     }
-    fn cursor_pos(&self) -> (i32, i32) {
-        *self.cursor.lock()
+    fn cursor_pos(&self) -> Option<(i32, i32)> {
+        Some(*self.cursor.lock())
     }
     fn is_key_down(&self, _vk: u16) -> bool {
         false
@@ -214,6 +214,31 @@ async fn pairing_and_input_forwarding() {
     let diag = a.engine.diagnostics();
     assert!(diag.forwarded >= 3);
     assert_eq!(diag.peers.len(), 1);
+}
+
+/// Another program on the controlling PC (an automation tool, say) moves the local cursor while
+/// B is being controlled. That must not add to the movement sent to B, nor be undone: the
+/// program may be about to click where it put the cursor.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn local_cursor_moved_by_another_program_does_not_throw_the_remote_pointer() {
+    let (a, b) = paired_pair().await;
+    assert_eq!(a.engine.feed_input(HookEvent::MouseMove { x: 1919, y: 500 }), Disposition::Swallow);
+    assert_eq!(*a.injector.cursor.lock(), (960, 540));
+
+    a.injector.set_cursor_pos(300, 200);
+    // The hand moves the mouse by (5, 3), three times. The first move was already on its way when
+    // the cursor was moved, so it is still relative to the old place. Swallowed moves leave the
+    // cursor put.
+    assert_eq!(a.engine.feed_input(HookEvent::MouseMove { x: 965, y: 543 }), Disposition::Swallow);
+    for _ in 0..2 {
+        assert_eq!(a.engine.feed_input(HookEvent::MouseMove { x: 305, y: 203 }), Disposition::Swallow);
+    }
+    assert_eq!(a.engine.snapshot().active_target.as_deref(), Some(b.engine.device_id()));
+    assert_eq!(*a.injector.cursor.lock(), (300, 200), "the other program's cursor position is left alone");
+
+    // Moves may be merged on the way, so only the final position is certain.
+    let moved_to = |x, y| b.injector.events.lock().last() == Some(&InputEvent::MouseMove { x, y });
+    wait_for("B's pointer to follow the hand only", || moved_to(2 + 15, 500 + 9)).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

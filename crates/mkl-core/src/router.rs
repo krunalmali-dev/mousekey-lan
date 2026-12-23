@@ -2,8 +2,9 @@
 //! event stays on this machine or is forwarded to the device under control.
 //!
 //! While controlling a remote device the local cursor is parked at an anchor point and each
-//! hooked move is converted to a delta, so movement is unaffected by local screen edges. The
-//! remote cursor position is tracked here in the remote's own pixel coordinates.
+//! hooked move is converted to a delta from where the cursor is (another program may have moved
+//! it since), so movement is unaffected by local screen edges. The remote cursor position is
+//! tracked here in the remote's own pixel coordinates.
 
 use std::collections::HashSet;
 use std::sync::atomic::Ordering::Relaxed;
@@ -37,6 +38,8 @@ pub enum Mode {
 pub struct RouterState {
     mode: Mode,
     anchor: (i32, i32),
+    /// Where the local cursor was at the last hooked move while controlling a remote.
+    cursor_seen: (i32, i32),
     /// Every key physically held right now (for hotkey detection).
     held: HashSet<u16>,
     /// Keys the local OS has seen go down and not yet up.
@@ -286,6 +289,7 @@ fn enter_remote(shared: &Arc<Shared>, st: &mut RouterState, target: &str, pt: (i
     }
     st.anchor = anchor_point(&shared.local_screens.read());
     st.pending_cursor = Some(st.anchor);
+    st.cursor_seen = st.anchor;
     // Only keys that are physically held right now: entries whose key-up the hook missed
     // (Win+L, Ctrl+Alt+Del, UAC) must not swallow releases meant for the remote.
     st.local_keys.retain(|vk| shared.injector.is_key_down(*vk));
@@ -354,8 +358,17 @@ fn remote_input(shared: &Arc<Shared>, st: &mut RouterState, ev: HookEvent) -> Di
     let peer = target.peer.clone();
     match ev {
         HookEvent::MouseMove { x, y } => {
-            let dx = x - st.anchor.0;
-            let dy = y - st.anchor.1;
+            // Measured from where the cursor is, not from the anchor it was parked at: another
+            // program may have moved it since (an automation tool clicking on this PC). It is
+            // not parked again here, because that program may be about to click where it put it.
+            // If it was moved while this event was on its way here, the event was still measured
+            // from the old place; that is then by far the nearer of the two.
+            let now = shared.injector.cursor_pos().unwrap_or(st.cursor_seen);
+            let distance = |p: (i32, i32)| (x - p.0).abs().max((y - p.1).abs());
+            let from = if distance(st.cursor_seen) < distance(now) { st.cursor_seen } else { now };
+            st.cursor_seen = now;
+            let dx = x - from.0;
+            let dy = y - from.1;
             if dx == 0 && dy == 0 {
                 return Disposition::Swallow;
             }
